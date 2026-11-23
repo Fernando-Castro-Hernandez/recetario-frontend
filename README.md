@@ -1,17 +1,103 @@
-# recetario_app
+<div align="center">
 
-A new Flutter project.
+# 🍳 Recetario · App móvil
 
-## Getting Started
+**Un recetario que cocina contigo**
 
-This project is a starting point for a Flutter application.
+![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart&logoColor=white)
+![Android](https://img.shields.io/badge/Android-app-3DDC84?logo=android&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Auth-DD2C00?logo=firebase&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Storage-3FCF8E?logo=supabase&logoColor=white)
+![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-orange)
 
-A few resources to get you started if this is your first Flutter project:
+[☕ Backend](https://github.com/Fernando-Castro-Hernandez/recetario-backend) ·
+[Qué hará](#-qué-hará) ·
+[Cómo se conecta todo](#-cómo-se-conecta-todo) ·
+[Puesta en marcha](#-puesta-en-marcha) ·
+[Roadmap](#-roadmap)
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+</div>
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+---
+
+> 🚧 **Proyecto recién iniciado.** Hoy el repositorio contiene el proyecto base generado con `flutter create`. Lo marcado como *planeado* todavía no está implementado; el [roadmap](#-roadmap) dice qué existe y qué falta.
+
+## 🥘 ¿Qué es?
+
+**Recetario** es una app móvil para guardar tus recetas con foto y cocinar con ayuda de un asistente que responde **con base en tus propias recetas**: *"¿qué hago con pollo y arroz en 20 minutos?"*.
+
+Este repositorio es la **app** (Flutter). La API que consume vive en [`recetario-backend`](https://github.com/Fernando-Castro-Hernandez/recetario-backend).
+
+## ✨ Qué hará
+
+| | Función | Detalle |
+|---|---|---|
+| 🔐 | **Cuenta segura** | Registro, login, recuperación de contraseña y Google Sign-In con Firebase. |
+| 📖 | **Tus recetas** | Crear, ver, editar y borrar recetas con foto. |
+| 🔎 | **Buscar y filtrar** | Por nombre y por categoría. |
+| 💬 | **Asistente de cocina** | Un chat que responde usando tus recetas y te dice en cuál se basó. |
+| 🎬 | **Animaciones** | Interacciones con Rive y Lottie en los momentos clave. |
+| 👤 | **Perfil** | Tu gafete de usuario y preferencias. |
+
+## 🔌 Cómo se conecta todo
+
+```mermaid
+flowchart LR
+    app["📱 App Flutter"]
+    fb["🔐 Firebase Auth"]
+    st["🖼️ Supabase Storage"]
+    api["☕ API Spring Boot"]
+    db[("🐘 PostgreSQL")]
+
+    app -->|"1. inicia sesión"| fb
+    fb -->|"2. entrega un token"| app
+    app -->|"3. sube la foto"| st
+    app -->|"4. HTTP + token"| api
+    api -->|"5. guarda y consulta"| db
+```
+
+| Pieza | Para qué sirve |
+|---|---|
+| **Firebase Auth** | Sabe quién eres y le entrega a la app un token que prueba tu sesión. |
+| **Supabase Storage** | Guarda la foto de cada receta y devuelve una URL pública. |
+| **API Spring Boot** | Recibe las peticiones de la app y es la única que habla con la base de datos. |
+
+## 🧱 Stack
+
+| Capa | Tecnología | Estado |
+|---|---|---|
+| Framework | Flutter 3.47 · Dart 3.13 | ✅ |
+| Plataformas | Android y web | ✅ |
+| Autenticación | Firebase Auth + Google Sign-In | 🔜 planeado |
+| Imágenes | Supabase Storage | 🔜 planeado |
+| Datos | API REST propia (Spring Boot) | 🔜 planeado |
+| Animación | Rive · Lottie | 🔜 planeado |
+
+## 🚀 Puesta en marcha
+
+**Requisitos:** Flutter 3.47 o superior y un dispositivo o emulador Android (o Chrome).
+
+```powershell
+flutter pub get
+flutter run
+```
+
+> Por ahora `flutter run` muestra la app de ejemplo de Flutter; las pantallas del recetario llegan con el roadmap.
+
+## 🗺 Roadmap
+
+- [x] Proyecto inicial con `flutter create` (Android y web)
+- [x] Credenciales fuera del repositorio desde el primer día
+- [ ] Identidad visual: nombre, colores, tipografía y logo
+- [ ] Login, registro y recuperación de contraseña con Firebase
+- [ ] Lista de recetas conectada al backend
+- [ ] Crear, editar y borrar recetas con foto
+- [ ] Buscador y filtro por categoría
+- [ ] Perfil y Google Sign-In
+- [ ] Asistente de cocina
+- [ ] Animaciones con Rive y Lottie
+
+## 🎓 Contexto
+
+Proyecto Integrador de la materia **Desarrollo FrontEnd** (TecDeSoftware), por [Fernando Castro Hernández](https://github.com/Fernando-Castro-Hernandez).
