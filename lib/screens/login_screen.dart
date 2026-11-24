@@ -1,0 +1,260 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:rive/rive.dart';
+
+import '../services/auth_service.dart';
+import '../widgets/forgot_password_dialog.dart';
+import 'recipes_screen.dart';
+import 'sign_up_screen.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  // OWASP: un solo mensaje para cualquier falla de credenciales.
+  // Así nadie puede averiguar qué correos tienen cuenta.
+  static const _genericError =
+      'Credenciales inválidas. Verifica tu correo y contraseña.';
+
+  final _authService = AuthService();
+
+  // Rive: máquina de estados del oso y sus entradas
+  StateMachineController? _riveController;
+  SMIBool? _isChecking; // mira lo que escribes
+  SMIBool? _isHandsUp; // se tapa los ojos
+  SMITrigger? _trigSuccess; // festeja
+  SMITrigger? _trigFail; // se pone triste
+  SMINumber? _numLook; // hacia dónde mira (0 a 100)
+
+  Timer? _typingDebounce;
+
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+
+  bool _isObscure = true;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailFocus.addListener(() {
+      if (_emailFocus.hasFocus) {
+        _isHandsUp?.change(false);
+        _numLook?.value = 50;
+      }
+    });
+    _passwordFocus.addListener(() {
+      _isHandsUp?.change(_passwordFocus.hasFocus);
+    });
+  }
+
+  void _onRiveInit(Artboard artboard) {
+    _riveController =
+        StateMachineController.fromArtboard(artboard, 'Login Machine');
+    if (_riveController == null) return;
+    artboard.addController(_riveController!);
+    _isChecking = _riveController!.findSMI('isChecking');
+    _isHandsUp = _riveController!.findSMI('isHandsUp');
+    _trigSuccess = _riveController!.findSMI('trigSuccess');
+    _trigFail = _riveController!.findSMI('trigFail');
+    _numLook = _riveController!.findSMI('numLook');
+  }
+
+  void _onEmailChanged(String value) {
+    _isChecking?.change(true);
+    // La mirada sigue al texto: 80 caracteres = extremo derecho
+    _numLook?.value = (value.length / 80.0 * 100.0).clamp(0.0, 100.0);
+
+    // Si deja de escribir 3 segundos, el oso deja de mirar
+    _typingDebounce?.cancel();
+    _typingDebounce = Timer(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      _isChecking?.change(false);
+    });
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _onLogin() async {
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text;
+
+    // Teclado cerrado y oso en posición neutral
+    FocusScope.of(context).unfocus();
+    _typingDebounce?.cancel();
+    _isChecking?.change(false);
+    _isHandsUp?.change(false);
+    _numLook?.value = 50.0;
+
+    // OWASP: en el login solo revisamos que no estén vacíos (sin pistas de formato)
+    if (email.isEmpty || pass.isEmpty) {
+      _trigFail?.fire();
+      _showMessage('Ingresa tu correo y tu contraseña.');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      await _authService.signIn(email, pass);
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      // Éxito: el oso festeja y esperamos a que termine su animación
+      _trigSuccess?.fire();
+      await Future.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const RecipesScreen()),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _trigFail?.fire();
+      // La falta de internet no revela nada de la cuenta, por eso sí se distingue
+      _showMessage(e.code == 'network-request-failed'
+          ? 'Sin conexión. Revisa tu internet e intenta de nuevo.'
+          : _genericError);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _trigFail?.fire();
+      _showMessage(_genericError);
+    }
+  }
+
+  void _openForgotPassword() {
+    showDialog<void>(
+      context: context,
+      builder: (_) => ForgotPasswordDialog(initialEmail: _emailCtrl.text.trim()),
+    );
+  }
+
+  void _openSignUp() {
+    // push (no pushReplacement): el usuario puede regresar al login
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SignUpScreen()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 220,
+                child: RiveAnimation.asset(
+                  'assets/rive/login_bear.riv',
+                  stateMachines: const ['Login Machine'],
+                  onInit: _onRiveInit,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Recetario',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 24),
+              TextField(
+                controller: _emailCtrl,
+                focusNode: _emailFocus,
+                onChanged: _onEmailChanged,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                decoration: const InputDecoration(
+                  labelText: 'Correo',
+                  prefixIcon: Icon(Icons.email_outlined),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _passCtrl,
+                focusNode: _passwordFocus,
+                obscureText: _isObscure,
+                onSubmitted: (_) => _onLogin(),
+                decoration: InputDecoration(
+                  labelText: 'Contraseña',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    tooltip: _isObscure ? 'Mostrar' : 'Ocultar',
+                    onPressed: () => setState(() => _isObscure = !_isObscure),
+                    icon: Icon(
+                      _isObscure ? Icons.visibility : Icons.visibility_off,
+                    ),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _openForgotPassword,
+                  child: const Text('¿Olvidaste tu contraseña?'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _isLoading ? null : _onLogin,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 3),
+                      )
+                    : const Text('Iniciar sesión', style: TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text('¿No tienes cuenta?'),
+                  TextButton(
+                    onPressed: _openSignUp,
+                    child: const Text('Regístrate'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _typingDebounce?.cancel();
+    _riveController?.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+}

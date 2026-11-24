@@ -21,7 +21,7 @@
 
 ---
 
-> 🚧 **Proyecto recién iniciado.** Hoy el repositorio contiene el proyecto base generado con `flutter create`. Lo marcado como *planeado* todavía no está implementado; el [roadmap](#-roadmap) dice qué existe y qué falta.
+> 🚧 **En construcción.** Ya funcionan la cuenta (login, registro y recuperación) y la lista de recetas. El [roadmap](#-roadmap) dice qué existe y qué falta.
 
 ## 🥘 ¿Qué es?
 
@@ -69,29 +69,57 @@ flowchart LR
 |---|---|---|
 | Framework | Flutter 3.47 · Dart 3.13 | ✅ |
 | Plataformas | Android y web | ✅ |
-| Autenticación | Firebase Auth + Google Sign-In | 🔜 planeado |
+| Autenticación | Firebase Auth (correo y contraseña) | ✅ |
+| Autenticación | Google Sign-In | 🔜 planeado |
 | Imágenes | Supabase Storage | 🔜 planeado |
-| Datos | API REST propia (Spring Boot) | 🔜 planeado |
-| Animación | Rive · Lottie | 🔜 planeado |
+| Datos | API REST propia (Spring Boot) con `http` | ✅ |
+| Animación | Rive 0.13 (oso del login) · Lottie | ✅ Rive · 🔜 Lottie |
+
+## 🗂 Estructura
+
+```text
+lib/
+├── main.dart              → inicia Firebase y decide la primera pantalla
+├── config/api_config.dart → dirección del backend según el dispositivo
+├── models/recipe.dart     → convierte el JSON de la API en objetos Dart
+├── services/
+│   ├── auth_service.dart  → único punto que habla con Firebase Auth
+│   └── recipe_api.dart    → único punto que habla con la API
+├── utils/validators.dart  → reglas del registro (correo y contraseña)
+├── screens/               → login, registro y lista de recetas
+└── widgets/               → diálogo de recuperar contraseña
+```
 
 ## 🚀 Puesta en marcha
 
-**Requisitos:** Flutter 3.47 o superior y un dispositivo o emulador Android (o Chrome).
+**Requisitos:** Flutter 3.47 o superior, un dispositivo o emulador Android (o Chrome) y el [backend](https://github.com/Fernando-Castro-Hernandez/recetario-backend) corriendo.
+
+1. Genera la configuración de Firebase (crea `lib/firebase_options.dart`, ignorado por Git):
+   ```powershell
+   dart pub global activate flutterfire_cli
+   flutterfire configure --project=<tu-proyecto> --platforms=android,web
+   ```
+2. Ejecuta la app según dónde corre:
+
+| Dispositivo | Comando |
+|---|---|
+| Emulador Android | `flutter run` (usa `http://10.0.2.2:8090`) |
+| Chrome | `flutter run -d chrome` (usa `http://localhost:8090`) |
+| Celular físico | `flutter run --dart-define=API_URL=http://IP-DE-TU-PC:8090` (misma red Wi-Fi) |
 
 ```powershell
-flutter pub get
-flutter run
+flutter test   # pruebas de las reglas de registro
 ```
-
-> Por ahora `flutter run` muestra la app de ejemplo de Flutter; las pantallas del recetario llegan con el roadmap.
 
 ## 🗺 Roadmap
 
 - [x] Proyecto inicial con `flutter create` (Android y web)
 - [x] Credenciales fuera del repositorio desde el primer día
+- [x] Login seguro (OWASP) con el oso de Rive
+- [x] Registro con correo institucional y reglas de contraseña
+- [x] Recuperación de contraseña y cierre de sesión
+- [x] Lista de recetas con categoría y vista "Reintentar" si el servidor no responde
 - [ ] Identidad visual: nombre, colores, tipografía y logo
-- [ ] Login, registro y recuperación de contraseña con Firebase
-- [ ] Lista de recetas conectada al backend
 - [ ] Crear, editar y borrar recetas con foto
 - [ ] Buscador y filtro por categoría
 - [ ] Perfil y Google Sign-In
