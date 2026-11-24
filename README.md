@@ -105,7 +105,10 @@ lib/
 |---|---|
 | Emulador Android | `flutter run` (usa `http://10.0.2.2:8090`) |
 | Chrome | `flutter run -d chrome` (usa `http://localhost:8090`) |
-| Celular físico | `flutter run --dart-define=API_URL=http://IP-DE-TU-PC:8090` (misma red Wi-Fi) |
+| Celular por USB *(recomendado)* | `adb reverse tcp:8090 tcp:8090` y luego `flutter run --dart-define=API_URL=http://localhost:8090` |
+| Celular por Wi-Fi | `flutter run --dart-define=API_URL=http://IP-DE-TU-PC:8090` (misma red; abre el puerto 8090 en el firewall) |
+
+> **¿Por qué `adb reverse`?** Hace que el `localhost:8090` del celular apunte al puerto 8090 de tu PC a través del cable USB. No depende de la red Wi-Fi ni del firewall de Windows.
 
 ```powershell
 flutter test   # pruebas de las reglas de registro
