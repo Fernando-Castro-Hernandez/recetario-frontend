@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _loadChef() async {
-    // El Chef es nuestra mascota, hecha con la Rive CLI (proyecto recetario-chef)
+    // El Chef es nuestra mascota, hecha con la Rive CLI (proyecto recetario-chef-fable)
     final file = await File.asset(
       'assets/rive/chef.riv',
       riveFactory: Factory.rive,
