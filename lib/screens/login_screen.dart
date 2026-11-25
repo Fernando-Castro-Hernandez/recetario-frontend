@@ -24,13 +24,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final _authService = AuthService();
 
-  // Rive: máquina de estados del oso y sus entradas
-  StateMachineController? _riveController;
-  SMIBool? _isChecking; // mira lo que escribes
-  SMIBool? _isHandsUp; // se tapa los ojos
-  SMITrigger? _trigSuccess; // festeja
-  SMITrigger? _trigFail; // se pone triste
-  SMINumber? _numLook; // hacia dónde mira (0 a 100)
+  // Rive: el archivo del Chef, el controlador que lo anima y sus propiedades.
+  // Las propiedades viven en el "view model" del archivo (ChefVM): la app
+  // escribe un valor y la máquina de estados del Chef reacciona (data binding).
+  File? _riveFile;
+  RiveWidgetController? _riveController;
+  ViewModelInstance? _chef;
+  ViewModelInstanceBoolean? _isChecking; // mira lo que escribes
+  ViewModelInstanceBoolean? _isHandsUp; // se baja el gorro para no ver
+  ViewModelInstanceTrigger? _trigSuccess; // festeja
+  ViewModelInstanceTrigger? _trigFail; // cara de "yo no fui"
+  ViewModelInstanceNumber? _numLook; // hacia dónde mira (0 a 100)
 
   Timer? _typingDebounce;
 
@@ -45,39 +49,58 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    _loadChef();
     _emailFocus.addListener(() {
       if (_emailFocus.hasFocus) {
-        _isHandsUp?.change(false);
+        _isHandsUp?.value = false;
         _numLook?.value = 50;
       }
     });
     _passwordFocus.addListener(() {
-      _isHandsUp?.change(_passwordFocus.hasFocus);
+      _isHandsUp?.value = _passwordFocus.hasFocus;
     });
   }
 
-  void _onRiveInit(Artboard artboard) {
-    _riveController =
-        StateMachineController.fromArtboard(artboard, 'Login Machine');
-    if (_riveController == null) return;
-    artboard.addController(_riveController!);
-    _isChecking = _riveController!.findSMI('isChecking');
-    _isHandsUp = _riveController!.findSMI('isHandsUp');
-    _trigSuccess = _riveController!.findSMI('trigSuccess');
-    _trigFail = _riveController!.findSMI('trigFail');
-    _numLook = _riveController!.findSMI('numLook');
+  Future<void> _loadChef() async {
+    // El Chef es nuestra mascota, hecha con la Rive CLI (proyecto recetario-chef)
+    final file = await File.asset(
+      'assets/rive/chef.riv',
+      riveFactory: Factory.rive,
+    );
+    if (file == null) return;
+    if (!mounted) {
+      file.dispose();
+      return;
+    }
+
+    // El controlador usa el artboard y la máquina de estados por defecto
+    // del archivo ("Chef" y "Login Machine")
+    final controller = RiveWidgetController(file);
+    final chef = controller.dataBind(DataBind.auto());
+
+    setState(() {
+      _riveFile = file;
+      _riveController = controller;
+      _chef = chef;
+      // Los nombres deben coincidir con los del view model del archivo
+      _isChecking = chef.boolean('isChecking');
+      _isHandsUp = chef.boolean('isHandsUp');
+      _trigSuccess = chef.trigger('trigSuccess');
+      _trigFail = chef.trigger('trigFail');
+      _numLook = chef.number('numLook');
+    });
   }
 
   void _onEmailChanged(String value) {
-    _isChecking?.change(true);
+    _isChecking?.value = true;
     // La mirada sigue al texto: 80 caracteres = extremo derecho
     _numLook?.value = (value.length / 80.0 * 100.0).clamp(0.0, 100.0);
 
-    // Si deja de escribir 3 segundos, el oso deja de mirar
+    // Si deja de escribir 3 segundos, el Chef deja de mirar
     _typingDebounce?.cancel();
     _typingDebounce = Timer(const Duration(seconds: 3), () {
       if (!mounted) return;
-      _isChecking?.change(false);
+      _isChecking?.value = false;
     });
   }
 
@@ -91,16 +114,16 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
 
-    // Teclado cerrado y oso en posición neutral
+    // Teclado cerrado y Chef en posición neutral
     FocusScope.of(context).unfocus();
     _typingDebounce?.cancel();
-    _isChecking?.change(false);
-    _isHandsUp?.change(false);
+    _isChecking?.value = false;
+    _isHandsUp?.value = false;
     _numLook?.value = 50.0;
 
     // OWASP: en el login solo revisamos que no estén vacíos (sin pistas de formato)
     if (email.isEmpty || pass.isEmpty) {
-      _trigFail?.fire();
+      _trigFail?.trigger();
       _showMessage('Ingresa tu correo y tu contraseña.');
       return;
     }
@@ -111,8 +134,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       setState(() => _isLoading = false);
 
-      // Éxito: el oso festeja y esperamos a que termine su animación
-      _trigSuccess?.fire();
+      // Éxito: el Chef festeja y esperamos a que termine su animación
+      _trigSuccess?.trigger();
       await Future.delayed(const Duration(seconds: 2));
       if (!mounted) return;
       Navigator.pushReplacement(
@@ -122,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _trigFail?.fire();
+      _trigFail?.trigger();
       // La falta de internet no revela nada de la cuenta, por eso sí se distingue
       _showMessage(e.code == 'network-request-failed'
           ? 'Sin conexión. Revisa tu internet e intenta de nuevo.'
@@ -130,7 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _trigFail?.fire();
+      _trigFail?.trigger();
       _showMessage(_genericError);
     }
   }
@@ -163,11 +186,13 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               SizedBox(
                 height: 220,
-                child: RiveAnimation.asset(
-                  'assets/rive/login_bear.riv',
-                  stateMachines: const ['Login Machine'],
-                  onInit: _onRiveInit,
-                ),
+                // Mientras el archivo carga, el espacio queda reservado
+                child: _riveController == null
+                    ? null
+                    : RiveWidget(
+                        controller: _riveController!,
+                        fit: Fit.contain,
+                      ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -250,7 +275,10 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     _typingDebounce?.cancel();
+    // Liberar los recursos nativos de Rive
+    _chef?.dispose();
     _riveController?.dispose();
+    _riveFile?.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
     _emailCtrl.dispose();

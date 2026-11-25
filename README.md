@@ -37,7 +37,7 @@ Este repositorio es la **app** (Flutter). La API que consume vive en [`recetario
 | 📖 | **Tus recetas** | Crear, ver, editar y borrar recetas con foto. |
 | 🔎 | **Buscar y filtrar** | Por nombre y por categoría. |
 | 💬 | **Asistente de cocina** | Un chat que responde usando tus recetas y te dice en cuál se basó. |
-| 🎬 | **Animaciones** | Interacciones con Rive y Lottie en los momentos clave. |
+| 🐱 | **El Chef** | Mascota propia animada con Rive: sigue lo que escribes, se baja el gorro al teclear la contraseña y festeja al entrar. |
 | 👤 | **Perfil** | Tu gafete de usuario y preferencias. |
 
 ## 🔌 Cómo se conecta todo
@@ -73,7 +73,7 @@ flowchart LR
 | Autenticación | Google Sign-In | 🔜 planeado |
 | Imágenes | Supabase Storage | 🔜 planeado |
 | Datos | API REST propia (Spring Boot) con `http` | ✅ |
-| Animación | Rive 0.13 (oso del login) · Lottie | ✅ Rive · 🔜 Lottie |
+| Animación | Rive 0.14 con data binding (el Chef, mascota propia) | ✅ |
 
 ## 🗂 Estructura
 
@@ -118,7 +118,7 @@ flutter test   # pruebas de las reglas de registro
 
 - [x] Proyecto inicial con `flutter create` (Android y web)
 - [x] Credenciales fuera del repositorio desde el primer día
-- [x] Login seguro (OWASP) con el oso de Rive
+- [x] Login seguro (OWASP) con el Chef, mascota propia hecha con la Rive CLI
 - [x] Registro con correo institucional y reglas de contraseña
 - [x] Recuperación de contraseña y cierre de sesión
 - [x] Lista de recetas con categoría y vista "Reintentar" si el servidor no responde
@@ -127,7 +127,7 @@ flutter test   # pruebas de las reglas de registro
 - [ ] Buscador y filtro por categoría
 - [ ] Perfil y Google Sign-In
 - [ ] Asistente de cocina
-- [ ] Animaciones con Rive y Lottie
+- [ ] Más reacciones del Chef dentro de la app (receta guardada, cargando, lista vacía)
 
 ## 🎓 Contexto
 

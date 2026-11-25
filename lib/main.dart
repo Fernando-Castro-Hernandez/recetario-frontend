@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:rive/rive.dart' show RiveNative;
 
 import 'firebase_options.dart';
 import 'screens/login_screen.dart';
@@ -12,6 +13,9 @@ Future<void> main() async {
 
   // firebase_options.dart lo generó `flutterfire configure` (ignorado por Git)
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Carga el motor nativo de Rive (necesario desde la versión 0.14)
+  await RiveNative.init();
 
   runApp(const RecetarioApp());
 }

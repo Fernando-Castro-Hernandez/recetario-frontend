@@ -37,8 +37,8 @@ dependencies:
   firebase_core: ^5.2.0
   firebase_auth: ^7.1.0
   http: ^1.6.0
-  # 0.13: la 0.14 cambió la API y obligaría a reescribir el login del oso
-  rive: ^0.13.20
+  # 0.14 o superior: la 0.13 no puede leer el archivo del Chef (formato nuevo)
+  rive: ^0.14.11
 
 dev_dependencies:
   flutter_test:
