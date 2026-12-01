@@ -21,7 +21,7 @@
 
 ---
 
-> 🚧 **En construcción.** Ya funcionan la cuenta (login, registro y recuperación) y la lista de recetas. El [roadmap](#-roadmap) dice qué existe y qué falta.
+> 🚧 **En construcción.** Ya funcionan la cuenta (login, registro y recuperación) y el CRUD de recetas con buscador y filtro. El [roadmap](#-roadmap) dice qué existe y qué falta.
 
 ## 🥘 ¿Qué es?
 
@@ -34,11 +34,11 @@ Este repositorio es la **app** (Flutter). La API que consume vive en [`recetario
 | | Función | Detalle |
 |---|---|---|
 | 🔐 | **Cuenta segura** | Registro, login, recuperación de contraseña y Google Sign-In con Firebase. |
-| 📖 | **Tus recetas** | Crear, ver, editar y borrar recetas con foto. |
-| 🔎 | **Buscar y filtrar** | Por nombre y por categoría. |
+| 📖 | **Tus recetas** | Catálogo en cuadrícula con foto; crear, ver, editar y borrar recetas. Las de 20 minutos o menos llevan la insignia **Rápida**. |
+| 🔎 | **Buscar y filtrar** | Por nombre (sin importar acentos: "champinones" encuentra "champiñones") y por categoría, al mismo tiempo. |
 | 💬 | **Asistente de cocina** | Un chat que responde usando tus recetas y te dice en cuál se basó. |
-| 🐱 | **El Chef** | Mascota propia animada con Rive: sigue lo que escribes, se baja el gorro al teclear la contraseña y festeja al entrar. |
-| 👤 | **Perfil** | Tu gafete de usuario y preferencias. |
+| 🐱 | **El Chef** | Mascota propia animada con Rive: sigue lo que escribes, se baja el gorro al teclear la contraseña, festeja al entrar y manda un beso de chef al guardar una receta. |
+| 👤 | **Perfil** | Gafete del usuario en Configuración: foto o inicial, correo, UID, fechas, proveedor y cerrar sesión. |
 
 ## 🔌 Cómo se conecta todo
 
@@ -70,7 +70,7 @@ flowchart LR
 | Framework | Flutter 3.47 · Dart 3.13 | ✅ |
 | Plataformas | Android y web | ✅ |
 | Autenticación | Firebase Auth (correo y contraseña) | ✅ |
-| Autenticación | Google Sign-In | 🔜 planeado |
+| Autenticación | Google Sign-In (`google_sign_in` 7 en Android, ventana emergente de Firebase en web) | ✅ |
 | Imágenes | Supabase Storage | 🔜 planeado |
 | Datos | API REST propia (Spring Boot) con `http` | ✅ |
 | Animación | Rive 0.14 con data binding (el Chef, mascota propia) | ✅ |
@@ -81,13 +81,26 @@ flowchart LR
 lib/
 ├── main.dart              → inicia Firebase y decide la primera pantalla
 ├── config/api_config.dart → dirección del backend según el dispositivo
-├── models/recipe.dart     → convierte el JSON de la API en objetos Dart
+├── theme/app_theme.dart   → colores y formas de la app, tomados del Chef
+├── models/recipe.dart     → convierte JSON ↔ objetos Dart (Recipe y Category)
 ├── services/
 │   ├── auth_service.dart  → único punto que habla con Firebase Auth
-│   └── recipe_api.dart    → único punto que habla con la API
-├── utils/validators.dart  → reglas del registro (correo y contraseña)
-├── screens/               → login, registro y lista de recetas
-└── widgets/               → diálogo de recuperar contraseña
+│   └── recipe_api.dart    → único punto que habla con la API (CRUD y categorías)
+├── utils/
+│   ├── validators.dart         → reglas del registro (correo y contraseña)
+│   ├── recipe_validators.dart  → reglas del formulario (las mismas del backend)
+│   ├── recipe_filter.dart      → búsqueda + filtro de categoría
+│   └── text_utils.dart         → quitar acentos, partir renglones, numerar pasos
+├── screens/
+│   ├── recipes_screen.dart       → catálogo: buscador, chips de categoría y cuadrícula
+│   ├── recipe_detail_screen.dart → foto grande, ingredientes, pasos, editar y eliminar
+│   ├── recipe_form_screen.dart   → un solo formulario para crear y editar
+│   └── …                         → login, registro
+└── widgets/
+    ├── recipe_card.dart        → tarjeta del catálogo, insignia "Rápida", etiquetas
+    ├── recipe_image.dart       → foto por URL con respaldo si no carga
+    ├── chef_kiss_dialog.dart   → el Chef celebra al guardar
+    └── …                       → diálogo de recuperar contraseña
 ```
 
 ## 🚀 Puesta en marcha
@@ -111,7 +124,7 @@ lib/
 > **¿Por qué `adb reverse`?** Hace que el `localhost:8090` del celular apunte al puerto 8090 de tu PC a través del cable USB. No depende de la red Wi-Fi ni del firewall de Windows.
 
 ```powershell
-flutter test   # pruebas de las reglas de registro
+flutter test   # reglas de registro, formato de fechas, recetas (JSON, búsqueda, formulario) y tarjetas
 ```
 
 ## 🗺 Roadmap
@@ -122,12 +135,16 @@ flutter test   # pruebas de las reglas de registro
 - [x] Registro con correo institucional y reglas de contraseña
 - [x] Recuperación de contraseña y cierre de sesión
 - [x] Lista de recetas con categoría y vista "Reintentar" si el servidor no responde
-- [ ] Identidad visual: nombre, colores, tipografía y logo
-- [ ] Crear, editar y borrar recetas con foto
-- [ ] Buscador y filtro por categoría
-- [ ] Perfil y Google Sign-In
+- [x] Identidad visual: paleta y formas tomadas del Chef (`lib/theme/app_theme.dart`)
+- [ ] Tipografía y logo
+- [x] Catálogo en cuadrícula con foto, categoría, tiempo, porciones e insignia "Rápida"
+- [x] Crear, editar y borrar recetas, con detalle y foto por URL
+- [ ] Subir la foto desde el celular a Supabase Storage
+- [x] Buscador (sin importar acentos) y filtro por categoría
+- [x] Perfil (gafete en Configuración) y Google Sign-In
 - [ ] Asistente de cocina
-- [ ] Más reacciones del Chef dentro de la app (receta guardada, cargando, lista vacía)
+- [x] El Chef manda un beso de chef al guardar una receta
+- [ ] Más reacciones del Chef dentro de la app (cargando, lista vacía)
 
 ## 🎓 Contexto
 

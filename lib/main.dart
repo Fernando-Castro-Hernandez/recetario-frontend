@@ -6,6 +6,7 @@ import 'firebase_options.dart';
 import 'screens/login_screen.dart';
 import 'screens/recipes_screen.dart';
 import 'services/auth_service.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   // Prepara el puente con Android antes de usar plugins nativos como Firebase
@@ -28,10 +29,8 @@ class RecetarioApp extends StatelessWidget {
     return MaterialApp(
       title: 'Recetario',
       debugShowCheckedModeBanner: false,
-      // Tema provisional: la identidad visual definitiva llega después del Hito 1
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFE76F51)),
-      ),
+      // Colores y formas tomados del Chef (ver lib/theme/app_theme.dart)
+      theme: AppTheme.light,
       // Si ya hay una sesión abierta, entra directo a las recetas
       home: AuthService().currentUser == null
           ? const LoginScreen()

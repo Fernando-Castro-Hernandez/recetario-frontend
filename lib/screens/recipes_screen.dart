@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import '../models/recipe.dart';
 import '../services/auth_service.dart';
 import '../services/recipe_api.dart';
+import '../utils/recipe_filter.dart';
+import '../widgets/recipe_card.dart';
 import 'login_screen.dart';
+import 'recipe_detail_screen.dart';
+import 'recipe_form_screen.dart';
+import 'settings_screen.dart';
 
 class RecipesScreen extends StatefulWidget {
   const RecipesScreen({super.key});
@@ -15,13 +20,30 @@ class RecipesScreen extends StatefulWidget {
 class _RecipesScreenState extends State<RecipesScreen> {
   final _api = RecipeApi();
   final _authService = AuthService();
+  final _searchCtrl = TextEditingController();
 
-  // El Future se guarda aquí (no se crea dentro de build) para no pedir
-  // las recetas otra vez cada vez que la pantalla se redibuja.
+  // Los Future se guardan aquí (no se crean dentro de build) para no pedir
+  // los datos otra vez cada vez que la pantalla se redibuja.
   late Future<List<Recipe>> _recipesFuture = _api.fetchRecipes();
+  // Si fallan las categorías, solo se muestra el chip "Todas"
+  late Future<List<Category>> _categoriesFuture = _loadCategories();
+
+  String _query = '';
+  int? _selectedCategoryId; // null = "Todas"
+
+  Future<List<Category>> _loadCategories() async {
+    try {
+      return await _api.fetchCategories();
+    } catch (_) {
+      return [];
+    }
+  }
 
   void _reload() {
-    setState(() => _recipesFuture = _api.fetchRecipes());
+    setState(() {
+      _recipesFuture = _api.fetchRecipes();
+      _categoriesFuture = _loadCategories();
+    });
   }
 
   Future<void> _logout() async {
@@ -35,12 +57,38 @@ class _RecipesScreenState extends State<RecipesScreen> {
     );
   }
 
+  Future<void> _openNewRecipe() async {
+    final saved = await Navigator.push<Recipe>(
+      context,
+      MaterialPageRoute(builder: (_) => const RecipeFormScreen()),
+    );
+    if (saved != null) _reload();
+  }
+
+  Future<void> _openDetail(Recipe recipe) async {
+    // El detalle regresa true si la receta se editó o se borró
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => RecipeDetailScreen(recipe: recipe)),
+    );
+    if (changed == true) _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mis recetas'),
         actions: [
+          // Configuración: el gafete con los datos del usuario
+          IconButton(
+            tooltip: 'Perfil',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'Cerrar sesión',
             icon: const Icon(Icons.logout),
@@ -48,10 +96,18 @@ class _RecipesScreenState extends State<RecipesScreen> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openNewRecipe,
+        icon: const Icon(Icons.add),
+        label: const Text('Nueva receta'),
+      ),
       body: FutureBuilder<List<Recipe>>(
         future: _recipesFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          // Al recargar, FutureBuilder conserva los datos anteriores:
+          // el círculo de carga solo aparece la primera vez
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
@@ -60,86 +116,152 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
           final recipes = snapshot.data ?? [];
           if (recipes.isEmpty) {
-            return const Center(child: Text('Aún no hay recetas.'));
+            return _refreshable(const _EmptyView(
+              icon: Icons.menu_book_outlined,
+              text: 'Aún no hay recetas. ¡Crea la primera!',
+            ));
           }
 
-          return RefreshIndicator(
-            onRefresh: () async {
-              _reload();
-              await _recipesFuture;
-            },
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: recipes.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) => _RecipeCard(recipe: recipes[index]),
-            ),
+          final filtered = filterRecipes(recipes, _query, _selectedCategoryId);
+          return Column(
+            children: [
+              _buildSearchBar(),
+              _buildCategoryChips(),
+              Expanded(
+                child: _refreshable(filtered.isEmpty
+                    ? const _EmptyView(
+                        icon: Icons.search_off,
+                        text: 'No hay resultados con esa búsqueda.',
+                      )
+                    : _buildGrid(filtered)),
+              ),
+            ],
           );
         },
       ),
     );
   }
-}
 
-class _RecipeCard extends StatelessWidget {
-  final Recipe recipe;
+  /// Envuelve el contenido para poder recargar jalando hacia abajo.
+  Widget _refreshable(Widget child) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _reload();
+        // Si falla, el FutureBuilder ya muestra "Servidor no disponible"
+        try {
+          await _recipesFuture;
+        } catch (_) {}
+      },
+      child: child,
+    );
+  }
 
-  const _RecipeCard({required this.recipe});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(recipe.name, style: theme.textTheme.titleMedium),
-            if (recipe.description.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(recipe.description, style: theme.textTheme.bodyMedium),
-            ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Chip(
-                  avatar: const Icon(Icons.restaurant_menu, size: 16),
-                  label: Text(recipe.category.name),
-                  visualDensity: VisualDensity.compact,
-                ),
-                _InfoLabel(icon: Icons.timer_outlined, text: '${recipe.prepTime} min'),
-                _InfoLabel(
-                  icon: Icons.people_outline,
-                  text: '${recipe.servings} ${recipe.servings == 1 ? 'porción' : 'porciones'}',
-                ),
-              ],
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: SearchBar(
+        controller: _searchCtrl,
+        hintText: 'Buscar receta',
+        leading: const Icon(Icons.search),
+        elevation: const WidgetStatePropertyAll(1),
+        backgroundColor: const WidgetStatePropertyAll(Colors.white),
+        onChanged: (value) => setState(() => _query = value),
+        trailing: [
+          if (_query.isNotEmpty)
+            IconButton(
+              tooltip: 'Borrar búsqueda',
+              icon: const Icon(Icons.close),
+              onPressed: () {
+                _searchCtrl.clear();
+                setState(() => _query = '');
+              },
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
+
+  Widget _buildCategoryChips() {
+    return FutureBuilder<List<Category>>(
+      future: _categoriesFuture,
+      builder: (context, snapshot) {
+        final categories = snapshot.data ?? [];
+        return SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              _categoryChip('Todas', null),
+              for (final category in categories)
+                _categoryChip(category.name, category.id),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _categoryChip(String label, int? categoryId) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: _selectedCategoryId == categoryId,
+        onSelected: (_) => setState(() => _selectedCategoryId = categoryId),
+      ),
+    );
+  }
+
+  Widget _buildGrid(List<Recipe> recipes) {
+    return GridView.builder(
+      // Siempre se puede jalar para recargar, aunque haya pocas tarjetas
+      physics: const AlwaysScrollableScrollPhysics(),
+      // Abajo dejamos espacio para que el botón flotante no tape tarjetas
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 250, // alto fijo de cada tarjeta
+      ),
+      itemCount: recipes.length,
+      itemBuilder: (context, index) => RecipeCard(
+        recipe: recipes[index],
+        onTap: () => _openDetail(recipes[index]),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 }
 
-class _InfoLabel extends StatelessWidget {
+/// Mensaje con ícono para cuando no hay nada que mostrar.
+/// Es una lista para que el "jalar para recargar" siga funcionando.
+class _EmptyView extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const _InfoLabel({required this.icon, required this.text});
+  const _EmptyView({required this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    final color = Theme.of(context).colorScheme.tertiary;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(32, 80, 32, 32),
       children: [
-        Icon(icon, size: 16),
-        const SizedBox(width: 4),
-        Text(text),
+        Icon(icon, size: 72, color: color),
+        const SizedBox(height: 16),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       ],
     );
   }
