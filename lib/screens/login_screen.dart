@@ -21,6 +21,8 @@ class _LoginScreenState extends State<LoginScreen> {
   // Así nadie puede averiguar qué correos tienen cuenta.
   static const _genericError =
       'Credenciales inválidas. Verifica tu correo y contraseña.';
+  static const _googleError =
+      'No se pudo iniciar sesión con Google. Intenta de nuevo.';
 
   final _authService = AuthService();
 
@@ -45,6 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isObscure = true;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
 
   @override
   void initState() {
@@ -158,6 +161,58 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _onGoogleLogin() async {
+    // Teclado cerrado y Chef en posición neutral (igual que en _onLogin)
+    FocusScope.of(context).unfocus();
+    _typingDebounce?.cancel();
+    _isChecking?.value = false;
+    _isHandsUp?.value = false;
+    _numLook?.value = 50.0;
+
+    setState(() => _isGoogleLoading = true);
+    try {
+      final signedIn = await _authService.signInWithGoogle();
+      if (!mounted) return;
+      setState(() => _isGoogleLoading = false);
+
+      // Cerró la ventana de Google: no es un error, el Chef no reacciona
+      if (!signedIn) {
+        _showMessage('Inicio con Google cancelado.');
+        return;
+      }
+
+      // Mismo festejo y misma espera que el login con correo
+      _trigSuccess?.trigger();
+      await Future.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const RecipesScreen()),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _isGoogleLoading = false);
+      _trigFail?.trigger();
+      if (e.code == 'network-request-failed') {
+        _showMessage('Sin conexión. Revisa tu internet e intenta de nuevo.');
+      } else if (e.code == 'account-exists-with-different-credential') {
+        // Google ya comprobó que el correo es suyo, así que avisarle no
+        // revela nada a un extraño
+        _showMessage(
+          'Ese correo ya tiene cuenta con contraseña. '
+          'Entra con tu correo y contraseña.',
+        );
+      } else {
+        _showMessage(_googleError);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isGoogleLoading = false);
+      _trigFail?.trigger();
+      _showMessage(_googleError);
+    }
+  }
+
   void _openForgotPassword() {
     showDialog<void>(
       context: context,
@@ -242,7 +297,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 8),
               FilledButton(
-                onPressed: _isLoading ? null : _onLogin,
+                onPressed: _isLoading || _isGoogleLoading ? null : _onLogin,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
                 ),
@@ -253,6 +308,25 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: CircularProgressIndicator(strokeWidth: 3),
                       )
                     : const Text('Iniciar sesión', style: TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _isLoading || _isGoogleLoading ? null : _onGoogleLogin,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                // Ícono de Material, sin imágenes externas del logo de Google
+                icon: _isGoogleLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.g_mobiledata, size: 32),
+                label: const Text(
+                  'Continuar con Google',
+                  style: TextStyle(fontSize: 16),
+                ),
               ),
               const SizedBox(height: 16),
               Row(

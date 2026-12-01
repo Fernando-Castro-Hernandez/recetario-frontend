@@ -39,6 +39,7 @@ dependencies:
   http: ^1.6.0
   # 0.14 o superior: la 0.13 no puede leer el archivo del Chef (formato nuevo)
   rive: ^0.14.11
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:
